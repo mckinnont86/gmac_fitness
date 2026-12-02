@@ -169,11 +169,7 @@ details.sub[open]>summary::after{content:"▾"}
 .btn.done{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 
 /* log form */
-.logf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
-.logf label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
 .logf input,.logf select,.field{min-height:44px;border-radius:8px;border:1px solid var(--line2);background:var(--bg);padding:6px 10px;font-size:16px;width:100%}
-.logf .full{grid-column:1/-1}
-.logout{font-size:14px;margin-top:6px;color:var(--accent)}
 
 /* week */
 .wkday{display:flex;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:8px 0;color:var(--text)}
@@ -218,15 +214,6 @@ details.lib[open]>summary::after{content:"▾"}
 details.lib>.lb{padding:0 14px 14px}
 .tag{font-size:12px;font-weight:700;color:var(--purple);letter-spacing:.04em}
 
-/* weight */
-.bandviz{position:relative;height:28px;border-radius:6px;background:var(--surface2);margin:10px 0 4px;border:1px solid var(--line)}
-.bandviz .band{position:absolute;top:0;bottom:0;background:var(--accent-bg);border-left:2px solid var(--accent);border-right:2px solid var(--accent)}
-.bandviz .cap{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red)}
-.bandviz .dot{position:absolute;top:7px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--text);border:2px solid var(--bg)}
-.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
-.wlist{list-style:none;margin-top:8px}
-.wlist li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px solid var(--line);font-size:15px}
-.wlist li:first-child{border-top:0}
 
 footer{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
 footer a{color:var(--blue)}
@@ -270,7 +257,6 @@ const CONFIG = {
   XC_DELOADS:  [ { start: '2027-09-05', end: '2027-09-11' }, { start: '2027-10-03', end: '2027-10-09' } ],
   XC_MONDAY_OFF: true,             // race weeks: Monday after the hard Sunday practice is a full day off (no XC, wrestling or lifting). Confirm with the XC coach; set false if he must run Mondays (the page then warns: no rest day)
   FOLK_FIRST_PRACTICE: '2027-11-08',
-  WEIGH_DAY: 1,                    // 0=Sun … 1=Mon: weekly AM weigh-in day
   HOURS_CAP: 15,                   // weekly organized-training hours guideline: about his age. Over it → Lift B becomes HOME-U
   HOURS_HARD: 16,                  // hard ceiling: at or over it → no weekday lift that week (Sunday stays)
   /* Team session lengths in hours. Estimates: replace with the coaches' real numbers. */
@@ -1115,7 +1101,6 @@ function weekHours(w){
    ===================================================================== */
 function doneGet(date, key){ const all = store.get('gml.done', {}); return !!(all[date] && all[date][key]); }
 function doneSet(date, key, v){ const all = store.get('gml.done', {}); all[date] = all[date] || {}; if (v) all[date][key] = 1; else delete all[date][key]; store.set('gml.done', all); }
-function weights(){ const o = store.get('gml.wt', {}); return (o && typeof o === 'object') ? o : {}; }
 
 /* =====================================================================
    RENDERING
@@ -1388,7 +1373,6 @@ function renderToday(){
     else if (it.id === 'LAZY') frag.push(simpleCard('Lazy river · 20–30 min' + (it.optional ? ' (optional)' : ''), it.why + ' Walk against the current at conversational effort.', '', day, 's:LAZY'));
     else frag.push(sessionCard(it, day, {checkable:true}));
   });
-  if (d.getDay() === C.WEIGH_DAY) frag.push(weighCard(d, true));
   frag.push(redFlagMini());
   main.replaceChildren(...frag);
 }
@@ -1539,43 +1523,6 @@ function renderYear(){
 }
 
 /* ---- RECOVER ---- */
-function weighCard(d, compact){
-  const blk = blockOf(d), wt = weights(), entries = Object.keys(wt).filter(isValidIso).sort();
-  const card = h('section', {class:'card'}, h('div', {class:'row between'}, h('h2', {style:'margin:0', text: compact ? 'Weigh-in day' : 'Weekly weigh-in'}), h('span', {class:'chip p', text:'Band ' + blk.band[0] + '–' + blk.band[1] + ' · cap ' + C.CEILING})));
-  card.append(h('p', {class:'small muted', style:'margin-top:4px', text:'Same scale, AM, after the bathroom, before eating. ' + (store.ok ? 'Stays on this device only.' : 'This browser is blocking storage, so weights are NOT kept after the page closes.')}));
-  const inp = h('input', {type:'number', class:'field', inputmode:'decimal', min:'150', max:'300', step:'0.1', 'aria-label':'Morning weight in pounds', placeholder:'lb'});
-  const dt = h('input', {type:'date', class:'field', value: iso(d), 'aria-label':'Weigh-in date'});
-  const msg = h('div', {class:'logout', role:'status'});
-  const saveB = h('button', {type:'button', class:'btn primary', text:'Save', 'data-fid': compact ? 'wsave-c' : 'wsave'});
-  saveB.addEventListener('click', () => { const v = parseFloat(inp.value); const ds = dt.value; if (!(v >= 150 && v <= 300) || !isValidIso(ds)) { msg.textContent = 'Enter a weight between 150 and 300 lb and a date.'; return; } const o = weights(); o[ds] = Math.round(v*10)/10; store.set('gml.wt', o); render(); });
-  card.append(h('div', {class:'logf'}, h('label', null, 'AM weight', inp), h('label', null, 'Date', dt), h('div', {style:'display:flex;align-items:flex-end'}, saveB)), msg);
-  /* 3-week average: entries dated in the last 21 days, averaged per week first so extra weigh-ins don't skew it */
-  const tnow = todayD(), wkAvg = {};
-  entries.forEach(k => { const ago = daysBetween(D(k), tnow); if (ago < 0 || ago > 20) return; const w = Math.floor(ago / 7); (wkAvg[w] = wkAvg[w] || []).push(wt[k]); });
-  const wkMeans = Object.keys(wkAvg).map(w => wkAvg[w].reduce((a,b)=>a+b,0) / wkAvg[w].length);
-  const avg = wkMeans.length ? wkMeans.reduce((a,b)=>a+b,0) / wkMeans.length : null, nWk = wkMeans.length;
-  /* band visual 204–218 */
-  const lo = 204, hi = 218, pc = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
-  const viz = h('div', {class:'bandviz', role:'img', 'aria-label': 'Band ' + blk.band[0] + ' to ' + blk.band[1] + ' lb, ceiling ' + C.CEILING + (avg ? ', 3-week average ' + avg.toFixed(1) : '')});
-  viz.append(h('div', {class:'band', style:'left:' + pc(blk.band[0]) + '%;width:' + (pc(blk.band[1]) - pc(blk.band[0])) + '%'}), h('div', {class:'cap', style:'left:' + pc(C.CEILING) + '%'}));
-  if (avg) viz.append(h('div', {class:'dot', style:'left:' + pc(avg) + '%'}));
-  card.append(viz, h('div', {class:'scale', 'aria-hidden':'true'}, h('span', {text: lo}), h('span', {text: '215 cap'}), h('span', {text: hi})));
-  if (avg){
-    let s = 'In the band.', c = 'g';
-    if (avg >= C.CEILING) { s = 'At or over 215: talk to the coach. Small, steady food changes per the nutrition site. Never sweat, skip meals or add cardio.'; c = 'r'; }
-    else if (avg > blk.band[1]) { s = 'Above the band. If it stays there 2 weeks: small steady changes per the nutrition site and tell the coach. No restriction.'; c = ''; }
-    else if (avg < 208) { s = 'Below 208: eat more. Losing weight (especially in XC) is a bone-stress / RED-S warning.'; c = 'r'; }
-    else if (avg < blk.band[0]) { s = 'Below the band: likely under-eating. See the nutrition site.'; c = ''; }
-    card.append(h('div', {class:'callout ' + c, text:'3-week average ' + avg.toFixed(1) + ' lb' + (nWk < 3 ? ' (only ' + nWk + ' of the last 3 weeks logged)' : '') + '. ' + s}));
-  }
-  if (!compact && entries.length){
-    const ul = h('ul', {class:'wlist', 'aria-label':'Logged weights'});
-    entries.slice().reverse().slice(0,12).forEach(k => ul.append(h('li', null, h('span', {text: fmt(D(k),{dow:true, year:true})}), h('span', null, h('strong', {text: wt[k] + ' lb'}), ' ', h('button', {type:'button', class:'btn sm ghost', 'aria-label':'Delete ' + k, text:'Delete', onclick: () => { const o = weights(); delete o[k]; store.set('gml.wt', o); render(); }})))));
-    card.append(ul);
-  }
-  card.append(h('p', {class:'xs muted', style:'margin-top:8px', text:'Morning-to-weigh-in drift is usually +1.5 to 3 lb; measure his once and adjust. In competition weeks sit in the lower half so weigh-in lands at 215 or under without restricting anything.'}));
-  return card;
-}
 function renderRecover(){
   const frag = [h('h1', {id:'pageh', tabindex:'-1', text:'Recover'})];
   frag.push(h('section', {class:'card'}, h('h2', {style:'margin-top:0', text:'Lazy river · 20–30 min'}),
@@ -1585,7 +1532,6 @@ function renderRecover(){
   frag.push(h('section', {class:'card hl'}, h('h2', {style:'margin-top:0', text:'Fuel and protein'}),
     h('p', {class:'small', text:'Food lives on the nutrition site. Eat a real meal in the first 30 minutes of the Sunday break, and before every lift.'}),
     h('p', {style:'margin-top:10px'}, h('a', {class:'btn primary', href:C.NUTRITION_URL, target:'_blank', rel:'noopener noreferrer', text:'Open the nutrition site ↗'}))));
-  frag.push(weighCard(todayD(), false));
   const flag = (title, items) => h('details', {class:'lib'}, h('summary', null, h('h3', {text:title})), h('div', {class:'lb'}, h('ul', {class:'bul small'}, items.map(t => h('li', {text:t})))));
   frag.push(h('h2', {text:'Red flags'}));
   frag.push(flag('Shins and bones (highest priority Jun–Oct)', ['Pinpoint shin pain, pain at rest or at night, pain hopping on one leg, or pain worse each run / a limp → stop running and jumping, see sports medicine. No return without clearance.','Diffuse inner-shin soreness that eases with warm-up: tell the XC coach, keep SHIN 3×/week, check shoe miles, soft surfaces. Not better in a week → get evaluated.','No extra running, ever. Under-fueling raises bone-stress risk.']));
@@ -1593,7 +1539,7 @@ function renderRecover(){
   frag.push(flag('Elbow and shoulder (javelin, Mar–Jun)', ['Inside-elbow pain, or numbness/tingling in the ring and little fingers → stop throwing and get evaluated.','Shoulder pain or a "dead arm" → no javelin for the week, keep arm care pain-free, tell the throws coach. Lasts over a week → get evaluated.','Sudden jumps in throw count are the usual cause. Keep it logged.']));
   frag.push(flag('Neck', ['Burner/stinger (burning, numbness or weakness down an arm) → stop for the day; athletic trainer checks a first one. Repeats or long ones need a physician.','Neck pain with headache, dizziness, confusion or any concussion symptom → concussion protocol. No lifting until cleared.','No neck training on match day or the day before; no loaded neck bridges at home.']));
   frag.push(flag('General', ['Pain that changes how he moves, joint swelling, or pain that wakes him → stop that activity and get it checked.','Pain just below the kneecap in a growth spurt → swap box jumps for med-ball throws, tell the trainer.','Under-fueling signs: weight trending down, constant fatigue, frequent colds, a stress injury, irritability or bad sleep, strength red 3+ weeks.','Fever or illness below the neck → no training. Come back with an easy session.']));
-  frag.push(flag('Weight class: 215 all year', ['No cutting, ever: no sauna, plastic suits, spitting, fasting, skipped meals, diuretics, laxatives, or extra cardio to make weight.','The state weight program\'s descent limit (1.5% of body weight per week) is a legal ceiling, not a target. This plan aims for zero loss.','Weigh weekly, track the 3-week average. Above the band 2 weeks → small food changes + tell the coach. Below 208 → eat more.','Needing to lose more than ~2 lb in the last 2–3 days before a weigh-in means the band drifted. Talk to the coach instead of cutting.','He may still be growing. Sitting at the top of the band for 4+ weeks at maintenance eating is growth: discuss next season\'s class with the coach in September.','Freestyle/Greco classes differ (often kg). Confirm the class at each event; never cut to a lighter one.']));
+  frag.push(flag('Weight class: 215 all year', ['No cutting, ever: no sauna, plastic suits, spitting, fasting, skipped meals, diuretics, laxatives, or extra cardio to make weight.','The state weight program\'s descent limit (1.5% of body weight per week) is a legal ceiling, not a target. This plan aims for zero loss.','He weighs in at every practice; watch the 3-week trend. Above the band 2 weeks → small food changes + tell the coach. Below 208 → eat more.','Needing to lose more than ~2 lb in the last 2–3 days before a weigh-in means the band drifted. Talk to the coach instead of cutting.','He may still be growing. Sitting at the top of the band for 4+ weeks at maintenance eating is growth: discuss next season\'s class with the coach in September.','Freestyle/Greco classes differ (often kg). Confirm the class at each event; never cut to a lighter one.']));
   frag.push(h('section', {class:'card'}, h('h2', {style:'margin-top:0', text:'What to expect'}), h('ul', {class:'bul small'},
     h('li', {text:'The scale stays put (210–214).'}), h('li', {text:'Strength rises a little in the summer growth blocks and holds in season.'}), h('li', {text:'Waist stays the same or drops; chest, arm and thigh tape rise slowly. Track a monthly photo + waist, upper-arm and mid-thigh tape.'}))));
   main.replaceChildren(...frag);
