@@ -1,0 +1,52 @@
+name: Add / change an event
+description: Add a dual, tournament or meet to Grady's season schedule, or remove one. The training plan re-arranges that week by itself.
+title: "Schedule change"
+labels: [schedule]
+body:
+  - type: markdown
+    attributes:
+      value: "To **move** an event: submit **Remove** for the old date, then **Add** for the new one. Only the repo owner's forms are applied."
+  - type: dropdown
+    id: action
+    attributes:
+      label: What to do
+      options:
+        - Add
+        - Remove
+      default: 0
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: Event type
+      options:
+        - Dual (7 PM varsity)
+        - Tournament
+        - Qualifier / Districts
+        - State
+        - Nationals
+        - Track meet
+        - Freestyle/Greco event
+        - XC race
+    validations:
+      required: true
+  - type: input
+    id: date
+    attributes:
+      label: Date (first day)
+      placeholder: "Dec 3, 2026"
+    validations:
+      required: true
+  - type: input
+    id: end
+    attributes:
+      label: Last day (multi-day events only)
+      description: "Leave empty for a one-day event. Example: a Fri–Sat tournament is Dec 11 → Dec 12."
+      placeholder: "Dec 12, 2026"
+  - type: input
+    id: label
+    attributes:
+      label: Short name (optional)
+      description: "Shown on the public page. Keep it generic (Conference, Districts). No school names."
+      placeholder: "Conference"

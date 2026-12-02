@@ -1,0 +1,71 @@
+# "Add / change an event" form (Issues -> New issue) updates schedule.js, which the
+# training plan reads to set each week's events. Only the repo owner's forms are applied.
+name: Schedule form
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+
+jobs:
+  apply-form:
+    if: >-
+      github.event.issue.user.login == github.repository_owner &&
+      (contains(github.event.issue.labels.*.name, 'schedule') ||
+       contains(github.event.issue.body, '### Event type'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply the form to schedule.js
+        id: apply
+        continue-on-error: true
+        run: node scripts/schedule.mjs apply "$GITHUB_EVENT_PATH"
+
+      - name: Commit and push
+        id: push
+        if: steps.apply.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          MSG="Schedule form #$ISSUE: $(head -1 .sched-result.md | sed 's/^✅ //; s/\*\*//g; s/[:.]$//' | cut -c1-100)"
+          git add schedule.js
+          git commit -m "$MSG"
+          # Another form may have landed first: start again from the latest schedule and re-apply this one.
+          for i in 1 2 3 4 5; do
+            git push && exit 0
+            sleep $((i * 3))
+            git fetch origin main && git reset --hard origin/main
+            node scripts/schedule.mjs apply "$GITHUB_EVENT_PATH" || exit 1
+            git add schedule.js
+            git commit -m "$MSG" || exit 0
+          done
+          exit 1
+
+      - name: Publish the site
+        if: steps.push.outcome == 'success'
+        continue-on-error: true
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+
+      - name: Reply and close
+        if: always()
+        run: |
+          if [ "${{ steps.push.outcome }}" = "success" ]; then
+            gh issue comment "$ISSUE" --body-file .sched-result.md
+            gh issue close "$ISSUE" --reason completed
+          else
+            [ -f .sched-result.md ] || echo "❌ Something went wrong saving the change. Open the Actions tab for details." > .sched-result.md
+            if [ "${{ steps.apply.outcome }}" = "success" ]; then
+              echo "❌ The change was made but could not be saved (push failed). Submit the form again in a minute." > .sched-result.md
+            fi
+            gh issue comment "$ISSUE" --body-file .sched-result.md
+            gh issue close "$ISSUE" --reason "not planned"
+          fi
